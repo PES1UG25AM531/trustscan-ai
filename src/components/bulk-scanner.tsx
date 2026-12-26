@@ -163,18 +163,29 @@ export function BulkScanner() {
         body: JSON.stringify({ urls: submission }),
       });
 
-      const createData = await createRes.json();
+      const createText = await createRes.text();
+      let createData: Record<string, unknown> = {};
+      try {
+        createData = createText ? JSON.parse(createText) : {};
+      } catch {
+        createData = { error: createText.slice(0, 180) || `Server error (HTTP ${createRes.status})` };
+      }
       if (!createRes.ok) {
-        setErrorMsg(createData.error ?? "Could not start scan.");
+        setErrorMsg(String(createData.error ?? `Could not start scan (HTTP ${createRes.status}).`));
         setScanning(false);
         return;
       }
 
-      const scanReference: string = createData.scanReference;
-      const persistedToDb: boolean = Boolean(createData.persistedToDb);
-      const validUrls: string[] = createData.validUrls ?? submission;
+      const scanReference = String(createData.scanReference ?? "");
+      const persistedToDb = Boolean(createData.persistedToDb);
+      const validUrls = Array.isArray(createData.validUrls)
+        ? (createData.validUrls as string[])
+        : submission;
       const total = validUrls.length;
-      const createdAt = createData.createdAt ?? new Date().toISOString();
+      const createdAt =
+        typeof createData.createdAt === "string"
+          ? createData.createdAt
+          : new Date().toISOString();
 
       let collectedReports: WebsiteAnalysisReport[] = [];
       let completed = 0;
@@ -259,13 +270,19 @@ export function BulkScanner() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ urls: chunk }),
           });
-          const data = await res.json();
+          const batchText = await res.text();
+          let data: Record<string, unknown> = {};
+          try {
+            data = batchText ? JSON.parse(batchText) : {};
+          } catch {
+            data = { error: batchText.slice(0, 180) || `HTTP ${res.status}` };
+          }
           if (!res.ok) {
-            throw new Error(data.error ?? "Analysis batch failed");
+            throw new Error(String(data.error ?? "Analysis batch failed"));
           }
 
-          const batchReports: WebsiteAnalysisReport[] = data.reports ?? [];
-          const batchFailed: Array<{ url: string; error: string }> = data.failed ?? [];
+          const batchReports = (Array.isArray(data.reports) ? data.reports : []) as WebsiteAnalysisReport[];
+          const batchFailed = (Array.isArray(data.failed) ? data.failed : []) as Array<{ url: string; error: string }>;
           collectedReports = [...collectedReports, ...batchReports];
           completed += chunk.length;
           failed += batchFailed.length;

@@ -21,11 +21,25 @@ export default function ScanResultsPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
     let active = true;
 
     async function load() {
       setLoading(true);
       setError(null);
+
+      // Prefer local cache first if this scan ran without DB persistence
+      const local = getLocalScanReports(scanReference);
+      if (local && local.persistedToDb === false && local.reports && local.reports.length > 0) {
+        if (active) {
+          setReports(local.reports);
+          setPersistedToDb(false);
+          setCreatedAt(local.createdAt);
+          setLoading(false);
+        }
+        return;
+      }
+
       try {
         const res = await fetch(`/api/scans/${encodeURIComponent(scanReference)}`);
         if (res.ok) {
@@ -42,7 +56,6 @@ export default function ScanResultsPage() {
         // Fallback to localStorage below
       }
 
-      const local = getLocalScanReports(scanReference);
       if (active) {
         if (local?.reports && local.reports.length > 0) {
           setReports(local.reports);
@@ -62,7 +75,7 @@ export default function ScanResultsPage() {
   }, [scanReference]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 pb-16 pt-12 sm:px-6 lg:px-8">
       <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Link

@@ -21,9 +21,20 @@ function ReportContent() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
     let active = true;
     async function load() {
       setLoading(true);
+      const local = findLocalWebsiteReport(id);
+      if (local) {
+        if (active) {
+          setReport(local.report);
+          setScanReference(local.scanReference ?? queryScanRef);
+          setLoading(false);
+        }
+        return;
+      }
+
       try {
         const res = await fetch(`/api/websites/${encodeURIComponent(id)}`);
         if (res.ok) {
@@ -36,17 +47,11 @@ function ReportContent() {
           }
         }
       } catch {
-        // Fallback to localStorage
+        // Ignore network error
       }
 
-      const local = findLocalWebsiteReport(id);
       if (active) {
-        if (local) {
-          setReport(local.report);
-          setScanReference(local.scanReference ?? queryScanRef);
-        } else {
-          setError("Website report not found.");
-        }
+        setError("Website report not found.");
         setLoading(false);
       }
     }
