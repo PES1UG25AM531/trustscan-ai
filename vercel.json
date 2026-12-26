@@ -1,0 +1,11 @@
+{
+  "framework": "nextjs",
+  "functions": {
+    "src/app/api/scans/[ref]/process/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/analyze-batch/route.ts": {
+      "maxDuration": 60
+    }
+  }
+}
