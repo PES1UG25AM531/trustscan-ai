@@ -64,6 +64,18 @@ export interface TechnicalSnapshot {
     hasDmarc: boolean;
     error: string | null;
   };
+  htmlSignals: {
+    inspected: boolean;
+    hasMetaRefresh: boolean;
+    hasJsRedirect: boolean;
+    hasObfuscation: boolean;
+    hasPasswordInput: boolean;
+    scamLureKeywords: string[];
+    malformedContentType: boolean;
+    contentType: string | null;
+    objectStorageHosted: boolean;
+    hostingHint: string | null;
+  };
   ssrfBlocked: boolean;
   ssrfReason: string | null;
 }

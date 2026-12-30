@@ -195,111 +195,195 @@ async function checkDnsRecords(hostname: string): Promise<TechnicalSnapshot["dns
 
 async function checkRdap(hostname: string): Promise<TechnicalSnapshot["rdap"]> {
   const registrable = extractRegistrableDomain(hostname);
-  const sourceUrl = `https://rdap.org/domain/${encodeURIComponent(registrable)}`;
+  const tld = registrable.split(".").pop()?.toLowerCase() ?? "";
+  const encoded = encodeURIComponent(registrable);
 
-  try {
-    const res = await fetchWithTimeout(
-      sourceUrl,
-      {
-        headers: {
-          Accept: "application/rdap+json, application/json",
-          "User-Agent": USER_AGENT,
-        },
-        redirect: "follow",
-      },
-      5500
-    );
-
-    if (!res.ok) {
-      return {
-        checked: false,
-        registrationDate: null,
-        expirationDate: null,
-        lastChangedDate: null,
-        domainAgeDays: null,
-        registrar: null,
-        nameservers: [],
-        status: [],
-        sourceUrl,
-        error: `RDAP returned HTTP ${res.status}`,
-      };
-    }
-
-    const data = (await res.json()) as {
-      events?: Array<{ eventAction?: string; eventDate?: string }>;
-      entities?: Array<{
-        roles?: string[];
-        vcardArray?: [string, Array<[string, Record<string, unknown>, string, string]>];
-      }>;
-      nameservers?: Array<{ ldhName?: string }>;
-      status?: string[];
-    };
-
-    const events = Array.isArray(data.events) ? data.events : [];
-    const findEvent = (action: string) =>
-      events.find((e) => e.eventAction?.toLowerCase() === action)?.eventDate ?? null;
-
-    const registrationDate = findEvent("registration");
-    const expirationDate = findEvent("expiration");
-    const lastChangedDate = findEvent("last changed") ?? findEvent("last update of rdap database");
-
-    let domainAgeDays: number | null = null;
-    if (registrationDate) {
-      const regTime = new Date(registrationDate).getTime();
-      if (!Number.isNaN(regTime)) {
-        domainAgeDays = Math.max(0, Math.floor((Date.now() - regTime) / 86400000));
-      }
-    }
-
-    let registrar: string | null = null;
-    const entities = Array.isArray(data.entities) ? data.entities : [];
-    const regEntity = entities.find((e) =>
-      Array.isArray(e.roles) && e.roles.includes("registrar")
-    );
-    if (regEntity?.vcardArray && Array.isArray(regEntity.vcardArray[1])) {
-      const fn = regEntity.vcardArray[1].find((item) => item[0] === "fn");
-      if (fn && typeof fn[3] === "string") {
-        registrar = fn[3];
-      }
-    }
-
-    const nameservers = Array.isArray(data.nameservers)
-      ? data.nameservers.map((n) => n.ldhName).filter((n): n is string => Boolean(n)).slice(0, 6)
-      : [];
-    const status = Array.isArray(data.status) ? data.status.slice(0, 8) : [];
-
-    return {
-      checked: true,
-      registrationDate,
-      expirationDate,
-      lastChangedDate,
-      domainAgeDays,
-      registrar,
-      nameservers,
-      status,
-      sourceUrl,
-      error: null,
-    };
-  } catch (err) {
-    return {
-      checked: false,
-      registrationDate: null,
-      expirationDate: null,
-      lastChangedDate: null,
-      domainAgeDays: null,
-      registrar: null,
-      nameservers: [],
-      status: [],
-      sourceUrl,
-      error: err instanceof Error ? err.message : "RDAP lookup failed",
-    };
+  const candidates: string[] = [];
+  if (tld === "com" || tld === "net") {
+    candidates.push(`https://rdap.verisign.com/${tld}/v1/domain/${encoded}`);
+  } else if (tld === "org") {
+    candidates.push(`https://rdap.publicinterestregistry.org/rdap/domain/${encoded}`);
   }
+  candidates.push(`https://rdap.org/domain/${encoded}`);
+
+  const fallbackUrl = candidates[0];
+  let lastError = "RDAP lookup failed";
+
+  for (const sourceUrl of candidates) {
+    try {
+      const res = await fetchWithTimeout(
+        sourceUrl,
+        {
+          headers: {
+            Accept: "application/rdap+json, application/json",
+            "User-Agent": USER_AGENT,
+          },
+          redirect: "follow",
+        },
+        7500
+      );
+
+      if (!res.ok) {
+        lastError = `RDAP returned HTTP ${res.status}`;
+        continue;
+      }
+
+      const text = await res.text();
+      if (!text.trim()) {
+        lastError = "RDAP returned empty response";
+        continue;
+      }
+
+      const data = JSON.parse(text) as {
+        events?: Array<{ eventAction?: string; eventDate?: string }>;
+        entities?: Array<{
+          roles?: string[];
+          vcardArray?: [string, Array<[string, Record<string, unknown>, string, string]>];
+        }>;
+        nameservers?: Array<{ ldhName?: string }>;
+        status?: string[];
+      };
+
+      const events = Array.isArray(data.events) ? data.events : [];
+      const findEvent = (action: string) =>
+        events.find((e) => e.eventAction?.toLowerCase() === action)?.eventDate ?? null;
+
+      const registrationDate = findEvent("registration");
+      const expirationDate = findEvent("expiration");
+      const lastChangedDate = findEvent("last changed") ?? findEvent("last update of rdap database");
+
+      let domainAgeDays: number | null = null;
+      if (registrationDate) {
+        const regTime = new Date(registrationDate).getTime();
+        if (!Number.isNaN(regTime)) {
+          domainAgeDays = Math.max(0, Math.floor((Date.now() - regTime) / 86400000));
+        }
+      }
+
+      let registrar: string | null = null;
+      const entities = Array.isArray(data.entities) ? data.entities : [];
+      const regEntity = entities.find((e) =>
+        Array.isArray(e.roles) && e.roles.includes("registrar")
+      );
+      if (regEntity?.vcardArray && Array.isArray(regEntity.vcardArray[1])) {
+        const fn = regEntity.vcardArray[1].find((item) => item[0] === "fn");
+        if (fn && typeof fn[3] === "string") {
+          registrar = fn[3];
+        }
+      }
+
+      const nameservers = Array.isArray(data.nameservers)
+        ? data.nameservers.map((n) => n.ldhName).filter((n): n is string => Boolean(n)).slice(0, 6)
+        : [];
+      const status = Array.isArray(data.status) ? data.status.slice(0, 8) : [];
+
+      return {
+        checked: true,
+        registrationDate,
+        expirationDate,
+        lastChangedDate,
+        domainAgeDays,
+        registrar,
+        nameservers,
+        status,
+        sourceUrl,
+        error: null,
+      };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "RDAP lookup failed";
+    }
+  }
+
+  return {
+    checked: false,
+    registrationDate: null,
+    expirationDate: null,
+    lastChangedDate: null,
+    domainAgeDays: null,
+    registrar: null,
+    nameservers: [],
+    status: [],
+    sourceUrl: fallbackUrl,
+    error: lastError,
+  };
 }
 
-async function readSmallHtmlTitle(res: Response): Promise<string | null> {
-  const ct = res.headers.get("content-type") ?? "";
-  if (!ct.toLowerCase().includes("text/html")) return null;
-  if (!res.body) return null;
+const EMPTY_HTML_SIGNALS: TechnicalSnapshot["htmlSignals"] = {
+  inspected: false,
+  hasMetaRefresh: false,
+  hasJsRedirect: false,
+  hasObfuscation: false,
+  hasPasswordInput: false,
+  scamLureKeywords: [],
+  malformedContentType: false,
+  contentType: null,
+  objectStorageHosted: false,
+  hostingHint: null,
+};
+
+const SCAM_LURE_TERMS = [
+  "prize",
+  "winner",
+  "congratulations",
+  "claim reward",
+  "claim your",
+  "spin the wheel",
+  "lucky wheel",
+  "wheel",
+  "gift card",
+  "free gift",
+  "gift",
+  "reward",
+  "bonus",
+  "lottery",
+  "sweepstakes",
+  "limited time",
+  "urgent action",
+  "account suspended",
+  "verify your account",
+  "confirm your identity",
+  "oversea",
+  "jackpot",
+  "cash prize",
+];
+
+function detectHostingHint(headers: Headers): {
+  objectStorageHosted: boolean;
+  hostingHint: string | null;
+} {
+  if (headers.get("x-oss-request-id") || headers.get("x-oss-object-type")) {
+    return { objectStorageHosted: true, hostingHint: "Alibaba Cloud OSS static bucket" };
+  }
+  if (headers.get("x-amz-request-id") && (headers.get("x-amz-id-2") || headers.get("server")?.toLowerCase().includes("amazons3"))) {
+    return { objectStorageHosted: true, hostingHint: "AWS S3 static bucket" };
+  }
+  if (headers.get("x-goog-generation") || headers.get("x-guploader-uploadid")) {
+    return { objectStorageHosted: true, hostingHint: "Google Cloud Storage bucket" };
+  }
+  return { objectStorageHosted: false, hostingHint: null };
+}
+
+async function inspectSmallHtml(res: Response): Promise<{
+  pageTitle: string | null;
+  htmlSignals: TechnicalSnapshot["htmlSignals"];
+}> {
+  const rawCt = res.headers.get("content-type")?.trim() ?? "";
+  const ctLower = rawCt.toLowerCase();
+  const hosting = detectHostingHint(res.headers);
+  const malformedContentType = ctLower === "html" || ctLower === "htm" || ctLower === "text";
+  const looksLikeHtml = ctLower.includes("html") || malformedContentType;
+
+  if (!looksLikeHtml || !res.body) {
+    return {
+      pageTitle: null,
+      htmlSignals: {
+        ...EMPTY_HTML_SIGNALS,
+        contentType: rawCt || null,
+        malformedContentType,
+        ...hosting,
+      },
+    };
+  }
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: false });
@@ -314,7 +398,6 @@ async function readSmallHtmlTitle(res: Response): Promise<string | null> {
       if (value) {
         bytesRead += value.byteLength;
         text += decoder.decode(value, { stream: true });
-        if (/<\/title>/i.test(text)) break;
       }
     }
   } catch {
@@ -323,17 +406,48 @@ async function readSmallHtmlTitle(res: Response): Promise<string | null> {
     reader.cancel().catch(() => {});
   }
 
-  const match = text.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  if (!match) return null;
-  return match[1]
-    .replace(/\s+/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .trim()
-    .slice(0, 120);
+  const titleMatch = text.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const pageTitle = titleMatch
+    ? titleMatch[1]
+        .replace(/\s+/g, " ")
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .trim()
+        .slice(0, 120) || null
+    : null;
+
+  const lower = text.toLowerCase();
+  const hasMetaRefresh = /http-equiv\s*=\s*["']?refresh/i.test(text);
+  const hasJsRedirect =
+    /(?:window\.location\s*(?:\.href)?\s*=|location\.replace\s*\(|location\.assign\s*\()/i.test(text);
+  const hasObfuscation =
+    /\beval\s*\(\s*(?:atob|decodeURIComponent|unescape|String\.fromCharCode)/i.test(text) ||
+    /(?:fromCharCode\s*\([\d,\s]{18,}|\\x[0-9a-f]{2}(?:\\x[0-9a-f]{2}){10,})/i.test(text);
+  const hasPasswordInput = /type\s*=\s*["']?password/i.test(text);
+
+  // Strip HTML tags lightly before scanning visible lure text (still catches inline JS title/prompts)
+  const scamLureKeywords = SCAM_LURE_TERMS.filter((term) => {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`\\b${escaped}\\b`, "i").test(lower);
+  });
+
+  return {
+    pageTitle,
+    htmlSignals: {
+      inspected: true,
+      hasMetaRefresh,
+      hasJsRedirect,
+      hasObfuscation,
+      hasPasswordInput,
+      scamLureKeywords,
+      malformedContentType,
+      contentType: rawCt || null,
+      ...hosting,
+    },
+  };
 }
 
 async function checkHttpWithSafeRedirects(startUrl: string): Promise<{
@@ -347,6 +461,7 @@ async function checkHttpWithSafeRedirects(startUrl: string): Promise<{
   crossDomainRedirect: boolean;
   suspiciousRedirect: boolean;
   securityHeaders: TechnicalSnapshot["securityHeaders"];
+  htmlSignals: TechnicalSnapshot["htmlSignals"];
   ssrfBlocked: boolean;
   ssrfReason: string | null;
 }> {
@@ -369,6 +484,7 @@ async function checkHttpWithSafeRedirects(startUrl: string): Promise<{
         crossDomainRedirect,
         suspiciousRedirect: false,
         securityHeaders: { hsts: false, csp: false, xFrameOptions: false, xContentTypeOptions: false },
+        htmlSignals: EMPTY_HTML_SIGNALS,
         ssrfBlocked: true,
         ssrfReason: ssrf.reason ?? "Blocked by SSRF protection",
       };
@@ -400,6 +516,7 @@ async function checkHttpWithSafeRedirects(startUrl: string): Promise<{
         crossDomainRedirect,
         suspiciousRedirect: hop >= 4,
         securityHeaders: { hsts: false, csp: false, xFrameOptions: false, xContentTypeOptions: false },
+        htmlSignals: EMPTY_HTML_SIGNALS,
         ssrfBlocked: false,
         ssrfReason: null,
       };
@@ -419,6 +536,7 @@ async function checkHttpWithSafeRedirects(startUrl: string): Promise<{
           crossDomainRedirect,
           suspiciousRedirect: hop >= MAX_REDIRECTS,
           securityHeaders: { hsts: false, csp: false, xFrameOptions: false, xContentTypeOptions: false },
+          htmlSignals: EMPTY_HTML_SIGNALS,
           ssrfBlocked: false,
           ssrfReason: null,
         };
@@ -438,11 +556,12 @@ async function checkHttpWithSafeRedirects(startUrl: string): Promise<{
       continue;
     }
 
-    const pageTitle = await readSmallHtmlTitle(res);
+    const { pageTitle, htmlSignals } = await inspectSmallHtml(res);
     const usesHttps = currentUrl.startsWith("https://");
     const suspiciousRedirect =
       (redirectChain.length - 1 >= 3 && crossDomainRedirect) ||
-      (startUrl.startsWith("https://") && !usesHttps);
+      (startUrl.startsWith("https://") && !usesHttps) ||
+      htmlSignals.hasMetaRefresh;
 
     return {
       finalUrl: currentUrl,
@@ -460,6 +579,7 @@ async function checkHttpWithSafeRedirects(startUrl: string): Promise<{
         xFrameOptions: Boolean(res.headers.get("x-frame-options")),
         xContentTypeOptions: Boolean(res.headers.get("x-content-type-options")),
       },
+      htmlSignals,
       ssrfBlocked: false,
       ssrfReason: null,
     };
@@ -476,6 +596,7 @@ async function checkHttpWithSafeRedirects(startUrl: string): Promise<{
     crossDomainRedirect,
     suspiciousRedirect: true,
     securityHeaders: { hsts: false, csp: false, xFrameOptions: false, xContentTypeOptions: false },
+    htmlSignals: EMPTY_HTML_SIGNALS,
     ssrfBlocked: false,
     ssrfReason: null,
   };
@@ -545,6 +666,7 @@ export async function runTechnicalChecks(url: string): Promise<{
       },
       rdap,
       dns: dnsRes,
+      htmlSignals: EMPTY_HTML_SIGNALS,
       ssrfBlocked: blockedIsPrivate,
       ssrfReason: blockedIsPrivate ? initialSsrf.reason ?? "Blocked host" : null,
     };
@@ -577,6 +699,7 @@ export async function runTechnicalChecks(url: string): Promise<{
     ssl,
     rdap,
     dns: dnsRes,
+    htmlSignals: httpRes.htmlSignals,
     ssrfBlocked: httpRes.ssrfBlocked,
     ssrfReason: httpRes.ssrfReason,
   };
@@ -633,15 +756,16 @@ function buildTechnicalSources(
 
   // 2. SSL / TLS Certificate
   if (s.ssl.checked) {
+    const headerCount = Object.values(s.securityHeaders).filter(Boolean).length;
     sources.push({
       sourceName: "SSL/TLS Certificate",
       sourceCategory: "technical",
-      sourceStatus: s.ssl.valid ? "Safe" : "Suspicious",
+      sourceStatus: s.ssl.valid ? (headerCount >= 1 ? "Safe" : "No Threat Found") : "Suspicious",
       sourceResult: s.ssl.valid
-        ? `Valid ${s.ssl.protocol ?? "TLS"} certificate issued by ${s.ssl.issuer} (${s.ssl.daysRemaining} days left)`
+        ? `Valid ${s.ssl.protocol ?? "TLS"} cert (${s.ssl.issuer}, ${s.ssl.daysRemaining}d left) · Security headers: ${headerCount}/4`
         : `Certificate issue: ${s.ssl.error ?? "Invalid or expired"}`,
       sourceUrl: `https://crt.sh/?q=${encodeURIComponent(extractRegistrableDomain(hostname))}`,
-      details: { ...s.ssl },
+      details: { ...s.ssl, securityHeadersCount: headerCount },
       checkedAt,
     });
   } else {
@@ -682,12 +806,17 @@ function buildTechnicalSources(
     });
   } else if (s.httpStatus !== null) {
     const headerCount = Object.values(s.securityHeaders).filter(Boolean).length;
-    const status = s.suspiciousRedirect || !s.usesHttps ? "Suspicious" : "Safe";
+    const status =
+      s.suspiciousRedirect || !s.usesHttps || s.htmlSignals.malformedContentType
+        ? "Suspicious"
+        : headerCount >= 1
+        ? "Safe"
+        : "No Threat Found";
     sources.push({
       sourceName: "HTTP & Redirect Check",
       sourceCategory: "technical",
       sourceStatus: status,
-      sourceResult: `HTTP ${s.httpStatus} · HTTPS: ${s.usesHttps ? "Yes" : "No"} · Redirects: ${s.redirectCount}${s.crossDomainRedirect ? " (cross-domain)" : ""} · Security headers: ${headerCount}/4`,
+      sourceResult: `HTTP ${s.httpStatus} · HTTPS: ${s.usesHttps ? "Yes" : "No"} · Redirects: ${s.redirectCount}${s.crossDomainRedirect ? " (cross-domain)" : ""} · Headers: ${headerCount}/4${s.htmlSignals.malformedContentType ? ` · Malformed MIME: "${s.htmlSignals.contentType}"` : ""}${s.htmlSignals.hostingHint ? ` · ${s.htmlSignals.hostingHint}` : ""}`,
       sourceUrl: s.finalUrl ?? url,
       details: {
         httpStatus: s.httpStatus,
@@ -696,6 +825,8 @@ function buildTechnicalSources(
         redirectChain: s.redirectChain,
         securityHeaders: s.securityHeaders,
         pageTitle: s.pageTitle,
+        contentType: s.htmlSignals.contentType,
+        hostingHint: s.htmlSignals.hostingHint,
       },
       checkedAt,
     });
@@ -707,6 +838,44 @@ function buildTechnicalSources(
       sourceResult: "Website did not respond to HTTP request within timeout.",
       sourceUrl: url,
       details: {},
+      checkedAt,
+    });
+  }
+
+  // 5. Passive HTML & Content Signals (no JS executed)
+  if (s.htmlSignals.inspected) {
+    const notes: string[] = [];
+    let suspicious = false;
+    if (s.htmlSignals.scamLureKeywords.length >= 2) {
+      notes.push(`Promotional/scam lure terms detected: ${s.htmlSignals.scamLureKeywords.slice(0, 6).join(", ")}`);
+      suspicious = true;
+    }
+    if (s.htmlSignals.hasObfuscation) {
+      notes.push("Obfuscated JavaScript pattern detected");
+      suspicious = true;
+    }
+    if (s.htmlSignals.hasMetaRefresh) {
+      notes.push("HTML meta-refresh redirect detected");
+      suspicious = true;
+    }
+    if (s.htmlSignals.hasJsRedirect) {
+      notes.push("Client-side JavaScript redirect pattern detected");
+      suspicious = true;
+    }
+    if (s.htmlSignals.malformedContentType) {
+      notes.push(`Non-standard content-type header ("${s.htmlSignals.contentType}")`);
+      suspicious = true;
+    }
+
+    sources.push({
+      sourceName: "HTML Content Signals",
+      sourceCategory: "heuristics",
+      sourceStatus: suspicious ? "Suspicious" : "No Threat Found",
+      sourceResult: suspicious
+        ? notes.join(" · ")
+        : "Passive HTML inspection found no obfuscated scripts, meta-refresh redirects, or lure keyword clusters.",
+      sourceUrl: s.finalUrl ?? url,
+      details: { ...s.htmlSignals, automatedHeuristic: true },
       checkedAt,
     });
   }

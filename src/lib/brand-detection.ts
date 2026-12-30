@@ -48,6 +48,24 @@ const PHISHING_KEYWORDS = [
   "billing", "invoice", "password", "unlock", "confirm", "bank-alert",
 ];
 
+// Ad-network / Traffic Distribution System (TDS) tracking parameters frequently seen on pop-under / scam funnels
+const TDS_TRACKING_PARAMS = new Set([
+  "click_id", "clickid", "pixel_id", "pixelid", "campaignid", "campaign_id",
+  "adsetid", "adset_id", "zonetype", "zone_id", "zoneid", "sourceid", "source_id",
+  "slotid", "slot_id", "consumerid", "consumer_id", "tid", "subid", "sub_id",
+  "aff_id", "affid", "activityid", "returnflag", "showmodel", "counid",
+  "keyhitv2", "spid", "xjid", "xjk", "slt", "slip",
+]);
+
+// Domain-rotation parameters used by scam/ad-redirect funnels to swap blocked domains dynamically
+const DOMAIN_ROTATION_PARAMS = new Set([
+  "mdom", "edom", "sdom", "inedom", "inmdom", "insdom",
+  "nbmdom", "nbsdom", "nbedom", "rdom", "bdom", "altdom", "pdom",
+]);
+
+const IPV4_VALUE_RE = /^(?:\d{1,3}\.){3}\d{1,3}$/;
+const IPV6_VALUE_RE = /^[0-9a-f:]{6,45}$/i;
+
 function levenshtein(a: string, b: string): number {
   const m = a.length;
   const n = b.length;
@@ -71,8 +89,17 @@ export interface BrandCheckResult {
   suspectedBrand: string | null;
   matchType: "none" | "exact_official" | "impersonation_keyword" | "typosquat" | "punycode";
   riskSignals: string[];
-  riskScorePenalty: number; // 0 (clean) to 45 (severe heuristic suspicion)
+  riskScorePenalty: number; // 0 (clean) to 70 (severe heuristic suspicion)
   tld: string;
+  queryParamCount: number;
+  queryLength: number;
+  hasDomainRotationParams: boolean;
+  hasHeavyTrackingParams: boolean;
+  hasEmbeddedIpParam: boolean;
+  hasTimestampHtmlPath: boolean;
+  matchedTrackingParams: string[];
+  matchedRotationParams: string[];
+  severeUrlFlags: number;
 }
 
 export function analyzeDomainHeuristics(fullUrl: string, hostname: string): BrandCheckResult {
@@ -87,19 +114,54 @@ export function analyzeDomainHeuristics(fullUrl: string, hostname: string): Bran
   let suspectedBrand: string | null = null;
   let matchType: BrandCheckResult["matchType"] = "none";
 
+  let parsedUrl: URL | null = null;
+  try {
+    parsedUrl = new URL(fullUrl);
+  } catch {
+    parsedUrl = null;
+  }
+
+  const pathLower = parsedUrl?.pathname.toLowerCase() ?? "";
+  const queryLength = parsedUrl ? parsedUrl.search.length : 0;
+  const paramKeys = parsedUrl ? [...parsedUrl.searchParams.keys()] : [];
+  const queryParamCount = paramKeys.length;
+
+  const matchedTrackingParams: string[] = [];
+  const matchedRotationParams: string[] = [];
+  let hasEmbeddedIpParam = false;
+
+  if (parsedUrl) {
+    for (const [k, v] of parsedUrl.searchParams.entries()) {
+      const kl = k.toLowerCase();
+      if (DOMAIN_ROTATION_PARAMS.has(kl)) matchedRotationParams.push(k);
+      else if (TDS_TRACKING_PARAMS.has(kl)) matchedTrackingParams.push(k);
+
+      const trimmedV = v.trim();
+      if (
+        (IPV4_VALUE_RE.test(trimmedV) && !trimmedV.startsWith("0.")) ||
+        (trimmedV.includes(":") && IPV6_VALUE_RE.test(trimmedV) && trimmedV.split(":").length >= 4)
+      ) {
+        hasEmbeddedIpParam = true;
+      }
+    }
+  }
+
+  const hasDomainRotationParams = matchedRotationParams.length >= 2;
+  const hasHeavyTrackingParams = matchedTrackingParams.length >= 4;
+  const hasTimestampHtmlPath = /\/\d{10,16}\.(?:html?|php|aspx?)$/i.test(pathLower);
+
+  let severeUrlFlags = 0;
+
   if (isPunycode) {
     riskSignals.push("Uses Punycode / IDN encoding (possible homograph lookalike domain)");
     penalty += 22;
     matchType = "punycode";
+    severeUrlFlags += 1;
   }
 
   // Check official brand ownership first
   for (const brand of KNOWN_BRANDS) {
-    if (
-      brand.officialDomains.some(
-        (d) => host === d || host.endsWith(`.${d}`)
-      )
-    ) {
+    if (brand.officialDomains.some((d) => host === d || host.endsWith(`.${d}`))) {
       return {
         isPunycode: false,
         hasSuspiciousTld: false,
@@ -108,19 +170,20 @@ export function analyzeDomainHeuristics(fullUrl: string, hostname: string): Bran
         riskSignals: [],
         riskScorePenalty: 0,
         tld,
+        queryParamCount,
+        queryLength,
+        hasDomainRotationParams: false,
+        hasHeavyTrackingParams: false,
+        hasEmbeddedIpParam: false,
+        hasTimestampHtmlPath: false,
+        matchedTrackingParams: [],
+        matchedRotationParams: [],
+        severeUrlFlags: 0,
       };
     }
   }
 
   // Check impersonation keywords in domain or subdomain
-  const pathLower = (() => {
-    try {
-      return new URL(fullUrl).pathname.toLowerCase();
-    } catch {
-      return "";
-    }
-  })();
-
   for (const brand of KNOWN_BRANDS) {
     const keywordHit = brand.keywords.find((kw) => host.includes(kw));
     if (keywordHit) {
@@ -130,10 +193,10 @@ export function analyzeDomainHeuristics(fullUrl: string, hostname: string): Bran
         `Domain contains "${keywordHit}" resembling ${brand.name} but is not an official ${brand.name} domain`
       );
       penalty += 32;
+      severeUrlFlags += 1;
       break;
     }
 
-    // Check Levenshtein typosquat against primary official domain label
     const primaryLabel = brand.officialDomains[0].split(".")[0];
     if (primaryLabel.length >= 5 && label.length >= 4) {
       const dist = levenshtein(label, primaryLabel);
@@ -144,9 +207,59 @@ export function analyzeDomainHeuristics(fullUrl: string, hostname: string): Bran
           `Domain label "${label}" is visually similar (edit distance ${dist}) to ${brand.name} (${brand.officialDomains[0]})`
         );
         penalty += 28;
+        severeUrlFlags += 1;
         break;
       }
     }
+  }
+
+  // URL structure / TDS / ad-redirect funnel indicators
+  if (hasDomainRotationParams) {
+    riskSignals.push(
+      `Contains ${matchedRotationParams.length} domain-rotation parameters (${matchedRotationParams.slice(0, 5).join(", ")}) — common in scam/TDS redirect funnels that evade domain blocks`
+    );
+    penalty += 26;
+    severeUrlFlags += 1;
+  }
+
+  if (hasHeavyTrackingParams) {
+    riskSignals.push(
+      `Heavy ad-tracking/TDS parameter footprint (${matchedTrackingParams.length} tracking keys including ${matchedTrackingParams.slice(0, 4).join(", ")})`
+    );
+    penalty += 14;
+    severeUrlFlags += 1;
+  }
+
+  if (queryParamCount >= 14 || queryLength >= 320) {
+    riskSignals.push(
+      `Unusually long/stuffed query string (${queryParamCount} parameters, ${queryLength} characters)`
+    );
+    penalty += 12;
+  } else if (queryParamCount >= 8 || queryLength >= 180) {
+    riskSignals.push(
+      `Long query string with ${queryParamCount} parameters (${queryLength} chars)`
+    );
+    penalty += 6;
+  }
+
+  if (hasEmbeddedIpParam) {
+    riskSignals.push(
+      "URL embeds a raw visitor/target IP address inside query parameters (common in ad-arbitrage/scam trackers)"
+    );
+    penalty += 10;
+  }
+
+  if (hasTimestampHtmlPath) {
+    riskSignals.push(
+      "Uses a timestamp/numeric disposable HTML filename (e.g. /<epoch>.html), typical of short-lived campaign or scam landing pages"
+    );
+    penalty += 12;
+    severeUrlFlags += 1;
+  }
+
+  if (/\/(oversea|activity|promo|lottery|lucky|wheel|prize|giveaway|reward|survey-win)\//i.test(pathLower)) {
+    riskSignals.push("URL path matches common promotional/prize-funnel directory patterns");
+    penalty += 8;
   }
 
   // Phishing lures in host/subdomain
@@ -187,7 +300,16 @@ export function analyzeDomainHeuristics(fullUrl: string, hostname: string): Bran
     suspectedBrand,
     matchType,
     riskSignals,
-    riskScorePenalty: Math.min(45, penalty),
+    riskScorePenalty: Math.min(70, penalty),
     tld,
+    queryParamCount,
+    queryLength,
+    hasDomainRotationParams,
+    hasHeavyTrackingParams,
+    hasEmbeddedIpParam,
+    hasTimestampHtmlPath,
+    matchedTrackingParams,
+    matchedRotationParams,
+    severeUrlFlags,
   };
 }
