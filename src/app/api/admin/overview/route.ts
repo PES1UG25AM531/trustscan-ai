@@ -12,7 +12,7 @@ export async function GET() {
 
   const services = [
     { name: "Neon PostgreSQL", configured: isDatabaseConfigured(), type: "Database" },
-    { name: "Google Gemini AI", configured: Boolean(process.env.GEMINI_API_KEY?.trim()), type: "AI" },
+    { name: "Summary Service", configured: Boolean(process.env.GEMINI_API_KEY?.trim()), type: "Analysis" },
     { name: "Google Safe Browsing", configured: Boolean(process.env.GOOGLE_SAFE_BROWSING_API_KEY?.trim()), type: "Threat API" },
     { name: "VirusTotal v3", configured: Boolean(process.env.VIRUSTOTAL_API_KEY?.trim()), type: "Threat API" },
     { name: "URLhaus (abuse.ch)", configured: Boolean(process.env.URLHAUS_AUTH_KEY?.trim()), type: "Threat API" },

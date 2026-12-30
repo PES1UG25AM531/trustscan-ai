@@ -17,7 +17,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "TrustScan AI — Check Before You Trust | Website Scam Detector",
+  title: "TrustScan — Check Before You Trust | Website Scam Detector",
   description:
     "Scan up to 100 websites at once. Discover suspicious websites, verify security reputation across trusted databases, inspect SSL and domain age, and get transparent 0–100 trust scores.",
   keywords: [
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     "phishing URL checker",
     "VirusTotal scanner",
     "Safe Browsing",
-    "TrustScan AI",
+    "TrustScan",
   ],
 };
 

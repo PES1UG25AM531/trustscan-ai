@@ -148,7 +148,7 @@ function buildDeterministicSummary(params: {
     );
   }
   parts.push(
-    "Note: Automated scores and heuristics summarize collected evidence and do not guarantee safety; configure GEMINI_API_KEY to enable AI-authored narrative explanations."
+    "Note: Automated scores and heuristics summarize collected evidence and do not guarantee safety. Verify critical websites directly using the linked sources above."
   );
 
   return {

@@ -52,7 +52,7 @@ const STEPS = [
   {
     num: "05",
     title: "Stay Safe Online",
-    desc: "Export CSV or PDF reports, review plain-English explanations powered by Gemini AI, and make informed decisions before sharing data.",
+    desc: "Export CSV or PDF reports, review plain-English evidence summaries, and make informed decisions before sharing data.",
     icon: ShieldCheck,
   },
 ];
@@ -64,8 +64,8 @@ const FEATURES = [
     icon: Layers,
   },
   {
-    title: "Zero Hallucination Guarantee",
-    desc: "Google Gemini only explains verified evidence collected during the scan—it never invents reviews, ratings, or VirusTotal detections.",
+    title: "Verified Evidence Only",
+    desc: "Every report summarizes only verified evidence collected during the scan—never inventing reviews, ratings, or VirusTotal detections.",
     icon: Sparkles,
   },
   {
@@ -107,8 +107,8 @@ const SOURCES = [
 
 const FAQS = [
   {
-    q: "How does TrustScan AI work?",
-    a: "When you submit URLs, our SSRF-protected backend checks each domain independently across technical infrastructure (RDAP/WHOIS, SSL/TLS, DNS, HTTP/redirects), threat intelligence feeds/APIs (Google Safe Browsing, VirusTotal, URLhaus, OpenPhish, PhishTank), and brand lookalike heuristics. Scores are calculated from weighted evidence, and Google Gemini generates a plain-English summary strictly grounded in those findings.",
+    q: "How does TrustScan work?",
+    a: "When you submit URLs, our SSRF-protected backend checks each domain independently across technical infrastructure (RDAP/WHOIS, SSL/TLS, DNS, HTTP/redirects), threat intelligence feeds/APIs (Google Safe Browsing, VirusTotal, URLhaus, OpenPhish, PhishTank), and brand lookalike heuristics. Scores are calculated from weighted evidence, with a plain-English summary strictly grounded in those findings.",
   },
   {
     q: "Can I check 100 websites at once?",
@@ -116,7 +116,7 @@ const FAQS = [
   },
   {
     q: "How is the trust score calculated?",
-    a: "Scores range from 0 to 100 using weighted categories: Threat Intelligence (30%), Domain Age & RDAP (18%), SSL/TLS & HTTPS (16%), Customer Reviews (16%), Website Behavior & Infrastructure (10%), and Brand/Lookalike Heuristics (10%). Unavailable sources are excluded from the denominator rather than penalized—and confidence percentage transparently shows how much evidence was actually available.",
+    a: "Scores range from 0 to 100 using weighted categories: Threat Intelligence (28%), Domain Age & RDAP (18%), SSL/TLS & HTTPS (14%), Customer Reviews (14%), Behavior & Content (14%), and URL & Brand Heuristics (12%). Unavailable sources are excluded from the denominator rather than penalized—and confidence percentage transparently shows how much evidence was actually available.",
   },
   {
     q: "Does a high score guarantee safety?",
@@ -124,11 +124,11 @@ const FAQS = [
   },
   {
     q: "Which sources are used?",
-    a: "TrustScan AI integrates official APIs and permitted live checks including Google Safe Browsing, VirusTotal, URLhaus, OpenPhish, PhishTank, WHOIS/RDAP, SSL/TLS certificate inspection, DNS records, and Trustpilot API (when configured). For platforms without free public APIs like ScamAdviser, Sitejabber, and Better Business Bureau, we do not scrape them; instead we display Data Unavailable along with a direct verification link.",
+    a: "TrustScan integrates official APIs and permitted live checks including Google Safe Browsing, VirusTotal, URLhaus, OpenPhish, PhishTank, WHOIS/RDAP, SSL/TLS certificate inspection, DNS records, and Trustpilot API (when configured). For platforms without free public APIs like ScamAdviser, Sitejabber, and Better Business Bureau, we do not scrape them; instead we display Data Unavailable along with a direct verification link.",
   },
   {
     q: "Why is information sometimes unavailable?",
-    a: "Some external services require commercial API keys, enforce rate limits, or restrict access for certain country-code TLDs. Rather than fabricating results or marking a site safe by default, TrustScan AI explicitly labels missing responses as Data Unavailable and reduces the confidence percentage accordingly.",
+    a: "Some external services require commercial API keys, enforce rate limits, or restrict access for certain country-code TLDs. Rather than fabricating results or marking a site safe by default, TrustScan explicitly labels missing responses as Data Unavailable and reduces the confidence percentage accordingly.",
   },
   {
     q: "Is the website free?",
@@ -136,7 +136,7 @@ const FAQS = [
   },
   {
     q: "Do I need an account?",
-    a: "No. TrustScan AI requires zero login, sign-up, or registration for visitors. Your scan history is remembered locally in your browser using scan reference codes backed by PostgreSQL when connected.",
+    a: "No. TrustScan requires zero login, sign-up, or registration for visitors. Your scan history is remembered locally in your browser using scan reference codes backed by PostgreSQL when connected.",
   },
   {
     q: "How can I report an incorrect result?",
@@ -209,7 +209,7 @@ export function HomeSections() {
             Process
           </p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-            How TrustScan AI Works
+            How TrustScan Works
           </h2>
           <p className="mt-3 text-base text-slate-400">
             From raw URL list to transparent, evidence-backed risk reports in five clear steps.
@@ -249,7 +249,7 @@ export function HomeSections() {
               Built for Transparency and Security
             </h2>
             <p className="mt-3 text-base text-slate-400">
-              Real technical checks paired with strict anti-hallucination AI analysis and zero fake data.
+              Real technical checks paired with transparent evidence analysis and zero fake data.
             </p>
           </div>
 

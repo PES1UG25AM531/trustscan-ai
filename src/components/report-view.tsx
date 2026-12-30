@@ -133,7 +133,7 @@ export function ReportView({
           </h2>
           <span className="rounded-full border border-slate-700/80 bg-slate-900 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
             {report.aiGenerated
-              ? "Gemini AI Evidence Summary"
+              ? "Detailed Evidence Summary"
               : "Automated Evidence Summary"}
           </span>
         </div>

@@ -10,7 +10,7 @@ export default function HomePage() {
         <div className="mx-auto max-w-5xl text-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-3.5 py-1 text-xs font-medium text-blue-300">
             <ShieldCheck className="h-3.5 w-3.5" />
-            AI-Powered Website Scam Detector · Free &amp; No Login
+            Website Scam Detector · Free &amp; No Login
           </div>
 
           <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-6xl leading-[1.08]">

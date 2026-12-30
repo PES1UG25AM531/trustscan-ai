@@ -65,7 +65,7 @@ export function exportBulkPdf(
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  doc.text("TrustScan AI — Bulk Website Security Report", 36, 34);
+  doc.text("TrustScan — Bulk Website Security Report", 36, 34);
 
   doc.setTextColor(148, 163, 184);
   doc.setFont("helvetica", "normal");
@@ -129,7 +129,7 @@ export function exportSingleReportPdf(report: WebsiteAnalysisReport): void {
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(17);
-  doc.text("TrustScan AI — Website Trust Report", 36, 36);
+  doc.text("TrustScan — Website Trust Report", 36, 36);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.setTextColor(148, 163, 184);
