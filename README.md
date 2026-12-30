@@ -1,6 +1,6 @@
-# TrustScan AI — Check Before You Trust
+# PHISHGUARD X — Check Before You Trust
 
-AI-powered bulk website scam detection platform built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Recharts**, **Neon Serverless PostgreSQL**, **Drizzle ORM**, and **Google Gemini API**.
+Bulk website scam detection platform built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Recharts**, **Neon Serverless PostgreSQL**, and **Drizzle ORM**.
 
 ## Key Features
 - **No User Login / Sign-Up**: Visitors immediately scan up to **100 URLs** at once via paste, one-per-line, or `.TXT`/`.CSV` upload.

@@ -45,7 +45,7 @@ export function exportResultsCsv(
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);
   link.href = url;
-  link.download = `trustscan-${scanReference.toLowerCase()}.csv`;
+  link.download = `phishguard-x-${scanReference.toLowerCase()}.csv`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -65,7 +65,7 @@ export function exportBulkPdf(
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  doc.text("TrustScan — Bulk Website Security Report", 36, 34);
+  doc.text("PHISHGUARD X — Bulk Website Security Report", 36, 34);
 
   doc.setTextColor(148, 163, 184);
   doc.setFont("helvetica", "normal");
@@ -117,7 +117,7 @@ export function exportBulkPdf(
     },
   });
 
-  doc.save(`trustscan-${scanReference.toLowerCase()}.pdf`);
+  doc.save(`phishguard-x-${scanReference.toLowerCase()}.pdf`);
 }
 
 export function exportSingleReportPdf(report: WebsiteAnalysisReport): void {
@@ -129,7 +129,7 @@ export function exportSingleReportPdf(report: WebsiteAnalysisReport): void {
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(17);
-  doc.text("TrustScan — Website Trust Report", 36, 36);
+  doc.text("PHISHGUARD X — Website Trust Report", 36, 36);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.setTextColor(148, 163, 184);
@@ -192,5 +192,5 @@ export function exportSingleReportPdf(report: WebsiteAnalysisReport): void {
     headStyles: { fillColor: [15, 23, 42] },
   });
 
-  doc.save(`trustscan-report-${report.domain.replace(/[^a-z0-9.-]/gi, "_")}.pdf`);
+  doc.save(`phishguard-x-report-${report.domain.replace(/[^a-z0-9.-]/gi, "_")}.pdf`);
 }

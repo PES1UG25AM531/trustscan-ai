@@ -7,7 +7,7 @@ import { SourceCheckResult, TechnicalSnapshot } from "./types";
 const REQUEST_TIMEOUT_MS = 6000;
 const MAX_REDIRECTS = 6;
 const USER_AGENT =
-  "Mozilla/5.0 (compatible; TrustScanAI/1.0; +https://trustscan.ai/security-bot)";
+  "Mozilla/5.0 (compatible; PhishGuardX/1.0; +https://trustscan-ai-three.vercel.app)";
 
 async function fetchWithTimeout(
   url: string,

@@ -41,7 +41,7 @@ async function checkGoogleSafeBrowsing(url: string, checkedAt: string): Promise<
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          client: { clientId: "trustscan-ai", clientVersion: "1.0.0" },
+          client: { clientId: "phishguard-x", clientVersion: "1.0.0" },
           threatInfo: {
             threatTypes: [
               "MALWARE",
@@ -311,7 +311,7 @@ async function checkOpenPhish(url: string, domain: string, checkedAt: string): P
   try {
     if (!openPhishCache || Date.now() - openPhishCache.fetchedAt > OPENPHISH_TTL_MS) {
       const res = await fetchWithTimeout("https://openphish.com/feed.txt", {
-        headers: { "User-Agent": "TrustScanAI/1.0" },
+        headers: { "User-Agent": "PhishGuardX/1.0" },
       });
       if (!res.ok) {
         return {
@@ -402,7 +402,7 @@ async function checkPhishTank(url: string, checkedAt: string): Promise<SourceChe
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "phishtank/trustscan-ai",
+        "User-Agent": "phishtank/phishguard-x",
       },
       body: body.toString(),
     });

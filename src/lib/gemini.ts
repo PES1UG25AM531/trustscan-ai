@@ -57,7 +57,7 @@ export async function generateGroundedGeminiAnalysis(params: {
     })),
   };
 
-  const prompt = `You are a cybersecurity analyst for TrustScan AI. Write a clear, concise, plain-English assessment STRICTLY grounded ONLY in the JSON evidence provided below.
+  const prompt = `You are a cybersecurity analyst for PHISHGUARD X. Write a clear, concise, plain-English assessment STRICTLY grounded ONLY in the JSON evidence provided below.
 
 CRITICAL ANTI-HALLUCINATION RULES:
 1. NEVER invent customer reviews, Trustpilot ratings, ScamAdviser scores, VirusTotal vendor counts, or Google Safe Browsing results.

@@ -9,7 +9,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
       {!compact && (
         <span className="flex flex-col leading-none">
           <span className="text-[16px] font-bold tracking-tight text-white">
-            Trust<span className="text-blue-400">Scan</span>
+            PHISHGUARD <span className="text-blue-400">X</span>
           </span>
           <span className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">
             Check Before You Trust

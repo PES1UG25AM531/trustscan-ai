@@ -186,7 +186,7 @@ export default function AdminPage() {
             Administrator Console
           </h1>
           <p className="mt-1.5 text-center text-xs text-slate-400">
-            Restricted access for TrustScan administrators only. Regular visitors do not need an account.
+            Restricted access for PHISHGUARD X administrators only. Regular visitors do not need an account.
           </p>
 
           {!authConfigured && (

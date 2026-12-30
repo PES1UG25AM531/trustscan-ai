@@ -107,7 +107,7 @@ const SOURCES = [
 
 const FAQS = [
   {
-    q: "How does TrustScan work?",
+    q: "How does PHISHGUARD X work?",
     a: "When you submit URLs, our SSRF-protected backend checks each domain independently across technical infrastructure (RDAP/WHOIS, SSL/TLS, DNS, HTTP/redirects), threat intelligence feeds/APIs (Google Safe Browsing, VirusTotal, URLhaus, OpenPhish, PhishTank), and brand lookalike heuristics. Scores are calculated from weighted evidence, with a plain-English summary strictly grounded in those findings.",
   },
   {
@@ -124,11 +124,11 @@ const FAQS = [
   },
   {
     q: "Which sources are used?",
-    a: "TrustScan integrates official APIs and permitted live checks including Google Safe Browsing, VirusTotal, URLhaus, OpenPhish, PhishTank, WHOIS/RDAP, SSL/TLS certificate inspection, DNS records, and Trustpilot API (when configured). For platforms without free public APIs like ScamAdviser, Sitejabber, and Better Business Bureau, we do not scrape them; instead we display Data Unavailable along with a direct verification link.",
+    a: "PHISHGUARD X integrates official APIs and permitted live checks including Google Safe Browsing, VirusTotal, URLhaus, OpenPhish, PhishTank, WHOIS/RDAP, SSL/TLS certificate inspection, DNS records, and Trustpilot API (when configured). For platforms without free public APIs like ScamAdviser, Sitejabber, and Better Business Bureau, we do not scrape them; instead we display Data Unavailable along with a direct verification link.",
   },
   {
     q: "Why is information sometimes unavailable?",
-    a: "Some external services require commercial API keys, enforce rate limits, or restrict access for certain country-code TLDs. Rather than fabricating results or marking a site safe by default, TrustScan explicitly labels missing responses as Data Unavailable and reduces the confidence percentage accordingly.",
+    a: "Some external services require commercial API keys, enforce rate limits, or restrict access for certain country-code TLDs. Rather than fabricating results or marking a site safe by default, PHISHGUARD X explicitly labels missing responses as Data Unavailable and reduces the confidence percentage accordingly.",
   },
   {
     q: "Is the website free?",
@@ -136,7 +136,7 @@ const FAQS = [
   },
   {
     q: "Do I need an account?",
-    a: "No. TrustScan requires zero login, sign-up, or registration for visitors. Your scan history is remembered locally in your browser using scan reference codes backed by PostgreSQL when connected.",
+    a: "No. PHISHGUARD X requires zero login, sign-up, or registration for visitors. Your scan history is remembered locally in your browser using scan reference codes backed by PostgreSQL when connected.",
   },
   {
     q: "How can I report an incorrect result?",
@@ -209,7 +209,7 @@ export function HomeSections() {
             Process
           </p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-            How TrustScan Works
+            How PHISHGUARD X Works
           </h2>
           <p className="mt-3 text-base text-slate-400">
             From raw URL list to transparent, evidence-backed risk reports in five clear steps.

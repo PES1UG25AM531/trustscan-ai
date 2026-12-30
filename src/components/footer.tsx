@@ -10,7 +10,7 @@ export function Footer() {
           <div className="md:col-span-2">
             <Logo />
             <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-400">
-              TrustScan helps you check websites before trusting them with your data or money.
+              PHISHGUARD X helps you check websites before trusting them with your data or money.
               No account or registration required. Every score transparently lists the exact
               sources checked and distinguishes confirmed findings from automated risk indicators.
             </p>
@@ -78,7 +78,7 @@ export function Footer() {
         </div>
 
         <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-slate-800/70 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} TrustScan. Check Before You Trust.</p>
+          <p>© {new Date().getFullYear()} PHISHGUARD X. Check Before You Trust.</p>
           <p>Protected with SSRF defenses, strict source attribution, and encrypted HTTPS.</p>
         </div>
       </div>
