@@ -43,9 +43,11 @@ const SUSPICIOUS_TLDS = new Set([
 ]);
 
 const PHISHING_KEYWORDS = [
-  "login", "signin", "verify", "verification", "secure", "account", "update",
-  "suspended", "wallet", "kyc", "refund", "claim", "bonus", "airdrop", "support",
-  "billing", "invoice", "password", "unlock", "confirm", "bank-alert",
+  "login", "signin", "verify", "verification", "validate", "secure", "security",
+  "account", "update", "suspended", "wallet", "kyc", "refund", "claim", "bonus",
+  "airdrop", "support", "helpdesk", "billing", "invoice", "payment", "password",
+  "unlock", "confirm", "bank-alert", "alert", "auth", "sso", "otp", "recover",
+  "recovery",
 ];
 
 // Ad-network / Traffic Distribution System (TDS) tracking parameters frequently seen on pop-under / scam funnels
@@ -88,8 +90,10 @@ export interface BrandCheckResult {
   hasSuspiciousTld: boolean;
   suspectedBrand: string | null;
   matchType: "none" | "exact_official" | "impersonation_keyword" | "typosquat" | "punycode";
+  brandInSubdomain: boolean;
+  phishingKeywordHits: string[];
   riskSignals: string[];
-  riskScorePenalty: number; // 0 (clean) to 70 (severe heuristic suspicion)
+  riskScorePenalty: number; // 0 (clean) to 80 (severe heuristic suspicion)
   tld: string;
   queryParamCount: number;
   queryLength: number;
@@ -167,6 +171,8 @@ export function analyzeDomainHeuristics(fullUrl: string, hostname: string): Bran
         hasSuspiciousTld: false,
         suspectedBrand: brand.name,
         matchType: "exact_official",
+        brandInSubdomain: false,
+        phishingKeywordHits: [],
         riskSignals: [],
         riskScorePenalty: 0,
         tld,
@@ -183,16 +189,29 @@ export function analyzeDomainHeuristics(fullUrl: string, hostname: string): Bran
     }
   }
 
+  const subdomainParts = host.slice(0, Math.max(0, host.length - registrable.length));
+  let brandInSubdomain = false;
+
   // Check impersonation keywords in domain or subdomain
   for (const brand of KNOWN_BRANDS) {
     const keywordHit = brand.keywords.find((kw) => host.includes(kw));
     if (keywordHit) {
       suspectedBrand = brand.name;
       matchType = "impersonation_keyword";
-      riskSignals.push(
-        `Domain contains "${keywordHit}" resembling ${brand.name} but is not an official ${brand.name} domain`
+      brandInSubdomain = Boolean(
+        subdomainParts && brand.keywords.some((kw) => subdomainParts.includes(kw))
       );
-      penalty += 32;
+      if (brandInSubdomain) {
+        riskSignals.push(
+          `Subdomain contains "${keywordHit}" impersonating ${brand.name} on an unrelated parent domain (${registrable})`
+        );
+        penalty += 40;
+      } else {
+        riskSignals.push(
+          `Domain contains "${keywordHit}" resembling ${brand.name} but is not an official ${brand.name} domain`
+        );
+        penalty += 34;
+      }
       severeUrlFlags += 1;
       break;
     }
@@ -206,7 +225,7 @@ export function analyzeDomainHeuristics(fullUrl: string, hostname: string): Bran
         riskSignals.push(
           `Domain label "${label}" is visually similar (edit distance ${dist}) to ${brand.name} (${brand.officialDomains[0]})`
         );
-        penalty += 28;
+        penalty += 30;
         severeUrlFlags += 1;
         break;
       }
@@ -263,15 +282,17 @@ export function analyzeDomainHeuristics(fullUrl: string, hostname: string): Bran
   }
 
   // Phishing lures in host/subdomain
-  const subdomainParts = host.slice(0, Math.max(0, host.length - registrable.length));
-  const lureHits = PHISHING_KEYWORDS.filter(
+  const phishingKeywordHits = PHISHING_KEYWORDS.filter(
     (kw) => subdomainParts.includes(kw) || (label.includes("-") && label.includes(kw))
   );
-  if (lureHits.length > 0) {
+  if (phishingKeywordHits.length > 0) {
     riskSignals.push(
-      `Heuristic phishing-style keywords in domain: ${lureHits.slice(0, 3).join(", ")}`
+      `Heuristic phishing-style keywords in domain: ${phishingKeywordHits.slice(0, 4).join(", ")}`
     );
-    penalty += Math.min(18, lureHits.length * 7);
+    penalty += Math.min(28, phishingKeywordHits.length * 10);
+    if (suspectedBrand || phishingKeywordHits.length >= 2) {
+      severeUrlFlags += 1;
+    }
   } else if (pathLower && /\/(verify|login|signin|kyc|wallet|reset-password)/i.test(pathLower) && hasSuspiciousTld) {
     riskSignals.push("Sensitive account path combined with a high-abuse TLD");
     penalty += 12;
@@ -299,8 +320,10 @@ export function analyzeDomainHeuristics(fullUrl: string, hostname: string): Bran
     hasSuspiciousTld,
     suspectedBrand,
     matchType,
+    brandInSubdomain,
+    phishingKeywordHits,
     riskSignals,
-    riskScorePenalty: Math.min(70, penalty),
+    riskScorePenalty: Math.min(80, penalty),
     tld,
     queryParamCount,
     queryLength,

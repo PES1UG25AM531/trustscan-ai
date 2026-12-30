@@ -106,7 +106,11 @@ export function calculateTrustScore(
   const isYoungDomain = tech.rdap.checked && tech.rdap.domainAgeDays !== null && tech.rdap.domainAgeDays < 90;
   if (tech.rdap.checked && tech.rdap.domainAgeDays !== null) {
     const days = tech.rdap.domainAgeDays;
-    if (days >= 1825) {
+    if (brand.brandInSubdomain) {
+      domainAgeScore = 30;
+      domainAgeNote = `Parent domain is ${(days / 365.25).toFixed(1)} years old, but parent age cannot vouch for a subdomain impersonating ${brand.suspectedBrand}.`;
+      negativeIndicators.push(`Parent domain age (${days} days) does not validate a spoofed ${brand.suspectedBrand} subdomain.`);
+    } else if (days >= 1825) {
       domainAgeScore = 96;
       domainAgeNote = `Established domain (${(days / 365.25).toFixed(1)} years old).`;
       positiveIndicators.push(`Well-established domain registered over ${(days / 365.25).toFixed(1)} years ago.`);
@@ -382,20 +386,34 @@ export function calculateTrustScore(
     brand.matchType === "exact_official" ||
     (repScore !== null && repScore >= 75 && cleanThreatChecks.length >= 2);
 
+  const isBrandImpersonation =
+    brand.matchType === "impersonation_keyword" || brand.matchType === "typosquat";
+
   // Hard caps for confirmed malicious alerts, impersonation, or heavily corroborated scam-funnel signatures
   if (maliciousHits.length >= 2) {
     trustScore = Math.min(trustScore, 14);
   } else if (maliciousHits.length === 1) {
     trustScore = Math.min(trustScore, 24);
   } else if (!hasVerifiedCleanReputation) {
-    if (brand.hasDomainRotationParams && (hasScamLureCluster || isYoungDomain || brand.hasHeavyTrackingParams)) {
+    if (
+      isBrandImpersonation &&
+      (brand.phishingKeywordHits.length >= 2 ||
+        (brand.phishingKeywordHits.length >= 1 && (brand.brandInSubdomain || brand.hasSuspiciousTld || isYoungDomain)))
+    ) {
+      trustScore = Math.min(trustScore, 16);
+    } else if (
+      isBrandImpersonation &&
+      (brand.phishingKeywordHits.length >= 1 || brand.brandInSubdomain || brand.hasSuspiciousTld)
+    ) {
+      trustScore = Math.min(trustScore, 26);
+    } else if (brand.hasDomainRotationParams && (hasScamLureCluster || isYoungDomain || brand.hasHeavyTrackingParams)) {
       trustScore = Math.min(trustScore, strongScamFlags >= 5 ? 18 : 28);
     } else if (strongScamFlags >= 4) {
       trustScore = Math.min(trustScore, 24);
     } else if (strongScamFlags >= 3) {
       trustScore = Math.min(trustScore, 36);
-    } else if (brand.matchType === "impersonation_keyword" || brand.matchType === "typosquat") {
-      trustScore = Math.min(trustScore, 44);
+    } else if (isBrandImpersonation) {
+      trustScore = Math.min(trustScore, 38);
     } else if (brand.hasDomainRotationParams || (hasScamLureCluster && isYoungDomain)) {
       trustScore = Math.min(trustScore, 46);
     }
@@ -406,8 +424,7 @@ export function calculateTrustScore(
     maliciousHits.length > 0 ||
     suspiciousHits.length > 0 ||
     strongScamFlags >= 2 ||
-    brand.matchType === "impersonation_keyword" ||
-    brand.matchType === "typosquat" ||
+    isBrandImpersonation ||
     brand.hasDomainRotationParams ||
     hasScamLureCluster ||
     tech.suspiciousRedirect ||
@@ -452,12 +469,16 @@ export function calculateTrustScore(
   let mainReason = "";
   if (maliciousHits.length > 0) {
     mainReason = `Flagged by ${maliciousHits.map((s) => s.sourceName).join(", ")}`;
+  } else if (isBrandImpersonation && brand.phishingKeywordHits.length >= 1) {
+    mainReason = `Phishing pattern: impersonates ${brand.suspectedBrand} with credential keywords (${brand.phishingKeywordHits.slice(0, 3).join(", ")})`;
   } else if (brand.hasDomainRotationParams && (hasScamLureCluster || brand.hasHeavyTrackingParams || isYoungDomain)) {
     mainReason = "Multiple scam-funnel indicators: domain-rotation tracking URL, young/unverified hosting, or prize-lure content";
   } else if (strongScamFlags >= 3) {
     mainReason = "Multiple corroborating high-risk URL, hosting, and content indicators detected";
-  } else if (brand.matchType === "impersonation_keyword" || brand.matchType === "typosquat") {
-    mainReason = `Possible lookalike/impersonation of ${brand.suspectedBrand}`;
+  } else if (isBrandImpersonation) {
+    mainReason = brand.brandInSubdomain
+      ? `Spoofed ${brand.suspectedBrand} subdomain on an unrelated domain`
+      : `Possible lookalike/impersonation of ${brand.suspectedBrand}`;
   } else if (suspiciousHits.length > 0) {
     mainReason = `Suspicious signal from ${suspiciousHits[0].sourceName}`;
   } else if (tech.ssrfBlocked) {
